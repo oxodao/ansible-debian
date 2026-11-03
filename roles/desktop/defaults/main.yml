@@ -1,6 +1,8 @@
 ---
+# SwayFX est compilé depuis le fork d'oxodao, branche du fix de déplacement de fenêtres (basée sur 0.6).
 # Versions compatibles : SwayFX 0.6 utilise SceneFX 0.5 et wlroots 0.20.
-swayfx_version: '0.6'
+swayfx_repo: 'https://github.com/oxodao/swayfx.git'
+swayfx_ref: 'fix/moved-workspace-fade'
 scenefx_version: '0.5'
 wlroots_version: '0.20.0'
 swayfx_source_directory: '/tmp/autodebian-swayfx-{{ desktop_user }}'

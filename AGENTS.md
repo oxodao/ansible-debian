@@ -84,8 +84,9 @@ possible ; distinguer les changements réellement nécessaires des vérification
 - Le rôle `desktop` installe SwayFX, greetd avec autologin, les outils terminal,
   Rofi et les outils de capture grim/slurp. Les configurations viennent des
   dotfiles, pas de templates de secours. Utiliser `site.yml --tags desktop` pour l'isoler.
-- Compiler SwayFX et ses versions compatibles de SceneFX et wlroots depuis leurs
-  releases dans `/tmp`, sans privilèges root, pas dans le home utilisateur.
+- Compiler SwayFX depuis le fork `oxodao/swayfx`, branche
+  `fix/moved-workspace-fade`, et ses versions compatibles de SceneFX et wlroots
+  depuis leurs releases dans `/tmp`, sans privilèges root, pas dans le home utilisateur.
   Installer dans `/usr/local`, actualiser le cache
   des bibliothèques et lancer explicitement `/usr/local/bin/sway` (SwayFX).
 - Le rôle `dotfiles` passe avant `desktop`, également avec `--tags desktop`.

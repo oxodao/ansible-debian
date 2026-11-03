@@ -77,6 +77,8 @@ class TemplateTests(unittest.TestCase):
     def test_swayfx_is_built_without_root(self):
         defaults = yaml.safe_load((ROOT / "roles/desktop/defaults/main.yml").read_text())
         self.assertTrue(defaults["swayfx_source_directory"].startswith("/tmp/"))
+        self.assertEqual(defaults["swayfx_repo"], "https://github.com/oxodao/swayfx.git")
+        self.assertEqual(defaults["swayfx_ref"], "fix/moved-workspace-fade")
         tasks = yaml.safe_load((ROOT / "roles/desktop/tasks/swayfx.yml").read_text())
         for task in tasks:
             if "ansible.builtin.git" in task or task["name"].startswith(("Configure the SwayFX", "Compile SwayFX")):
