@@ -150,13 +150,36 @@ possible ; distinguer les changements réellement nécessaires des vérification
   templates du rôle desktop. Pas de verrouillage ni de redémarrage automatique
   du bureau : greetd est activé pour le prochain démarrage.
 - Le rôle `dev` regroupe Ansible (paquets Debian `ansible`, `ssh-askpass`, `yamllint` et
-  `python-is-python3` pour les vérifications du dépôt, tag `ansible`), Docker, VS Code, les IDE JetBrains, SDKMAN, NVM et
-  Bruno. Docker vient des paquets Debian (`docker.io`, `docker-compose`,
+  `python-is-python3` pour les vérifications du dépôt, tag `ansible`), Docker, VS Code, les IDE JetBrains, SDKMAN, NVM,
+  uv (installateur officiel avec `--no-modify-path` dans `~/.local/bin`, tag `python`) et Bruno. Docker vient des paquets Debian (`docker.io`, `docker-compose`,
   `docker-buildx`), l'utilisateur est ajouté au groupe `docker` et le service
   est activé.
 - Installer SDKMAN dans `~/.sdkman` et NVM dans `~/.nvm` en tant qu'utilisateur.
   Ne pas modifier `.zshrc` : les dotfiles les chargent déjà. Pour SDKMAN, utiliser
   un `HOME`/`ZDOTDIR` temporaire pendant l'installeur ; pour NVM, `PROFILE=/dev/null`.
+- Installer ensuite via SDKMAN le dernier runtime Java 21 JetBrains (identifiant
+  `-jbr`, résolu au moment du déploiement, sans version codée en dur) et le
+  sélectionner avec `sdk default`. JBR fournit le toolkit AWT `WLToolkit` pour
+  Wayland.
+- Installer jadx dans `/opt/jadx` depuis la dernière release GitHub (archive
+  `jadx-<version>.zip`, digest SHA-256 vérifié, extraite dans
+  `/opt/jadx/<version>` puis exposée par le lien `/opt/jadx/current`, anciennes
+  versions supprimées). Ne pas retélécharger une version déjà installée. Sans
+  runtime Java embarqué : le lanceur utilise `JAVA_HOME` du runtime JBR SDKMAN.
+  Exposer l'icône dans le thème hicolor et un unique script `/usr/bin/jadx` qui
+  lance `jadx-gui` via `/opt/jadx/current` en exportant `JAVA_HOME`,
+  `JADX_GUI_OPTS=-Dawt.toolkit.name=WLToolkit` et
+  `_JAVA_AWT_WM_NONREPARENTING=1` (repli XWayland). Ne pas exposer la CLI ni de
+  lien `/usr/bin/jadx-gui`. Le lanceur
+  `/usr/share/applications/jadx-gui.desktop` appelle ce script.
+- Installer le plugin MCP `jadx-ai-mcp` dans le répertoire `dropins` de jadx
+  (`~/.config/jadx/plugins/dropins/jadx-ai-mcp-<version>.jar`) depuis la même
+  release GitHub `zinja-coder/jadx-ai-mcp`, en supprimant les anciens jars.
+- Installer le serveur MCP Python dans `/opt/jadx/mcp/<version>` (archive
+  `jadx-mcp-server-<version>.zip`, digest SHA-256 vérifié), avec un lien
+  `/opt/jadx/mcp/current`, un venv `uv` basé sur `/usr/bin/python3` et ses
+  dépendances `requirements.txt`, puis le lanceur `/usr/local/bin/jadx-mcp-server`.
+  Les anciennes versions sont supprimées ; ne pas réinstaller si déjà à jour.
 - VS Code est résolu via l'API officielle, vérifié par SHA-256, installé dans
   `/opt/vscode/<version>` et exposé par le lien stable `/opt/code`. Le rôle
   installe la dernière version au passage du playbook et ne retélécharge pas

@@ -11,9 +11,17 @@
   ansible.builtin.import_tasks: 'sdkman.yml'
   tags: ['sdkman', 'java']
 
+- name: 'Install a JetBrains Java runtime for Wayland applications'
+  ansible.builtin.import_tasks: 'java.yml'
+  tags: ['java']
+
 - name: 'Install NVM for Node.js'
   ansible.builtin.import_tasks: 'nvm.yml'
   tags: ['nvm', 'node']
+
+- name: 'Install uv for Python'
+  ansible.builtin.import_tasks: 'uv.yml'
+  tags: ['uv', 'python']
 
 - name: 'Integrate a manually installed VS Code'
   ansible.builtin.import_tasks: 'vscode.yml'
@@ -22,3 +30,11 @@
 - name: 'Install JetBrains desktop applications'
   ansible.builtin.import_tasks: 'jetbrains.yml'
   tags: ['jetbrains']
+
+- name: 'Install jadx'
+  ansible.builtin.import_tasks: 'jadx.yml'
+  tags: ['jadx']
+
+- name: 'Install the jadx AI MCP plugin and server'
+  ansible.builtin.import_tasks: 'mcp.yml'
+  tags: ['jadx', 'mcp']

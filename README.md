@@ -30,6 +30,40 @@ Now the following is idempotent so it can be used again at any point in the life
 $ ansible-playbook site.yml --ask-become-pass
 ```
 
+## Jadx and its MCP server
+
+`site.yml` installs jadx through the launcher `/usr/bin/jadx` (jadx-gui under
+Wayland), the `jadx-ai-mcp` plugin and the Python MCP server in `/opt/jadx/mcp`,
+exposed as `/usr/local/bin/jadx-mcp-server`.
+
+1. Open an APK in jadx. The plugin starts its HTTP server on `127.0.0.1:8650`.
+2. Register the server in OpenCode:
+
+```sh
+$ opencode mcp add jadx --global -- /usr/local/bin/jadx-mcp-server
+$ opencode mcp list
+```
+
+Or add it manually to `~/.config/opencode/opencode.jsonc`:
+
+```jsonc
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "jadx": {
+        "type": "local",
+        "command": ["/usr/local/bin/jadx-mcp-server"],
+      },
+    },
+  },
+}
+```
+
+The MCP server speaks stdio and connects to the plugin on `127.0.0.1:8650`.
+Extend `command` with `--jadx-port <port>` (or `--http`) if the plugin listens
+elsewhere.
+
 ## Extra / Windows Fonts
 
 Just get [this](https://github.com/kenshaw/msfontextract) software and run it against the [ISO file for Windows 11](https://www.microsoft.com/fr-fr/software-download/windows11).

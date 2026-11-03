@@ -1,0 +1,66 @@
+---
+- name: 'Resolve the latest JetBrains Java 21 runtime available in SDKMAN'
+  become_user: '{{ desktop_user }}'
+  ansible.builtin.shell:
+    cmd: |
+      source "{{ sdkman_directory }}/bin/sdkman-init.sh"
+      sdk list java | sed -nE 's/.*\| ([0-9][^ ]*-jbr) *$/\1/p' | grep '^21\.' | head -n 1
+    executable: '/bin/bash'
+  environment:
+    HOME: '/home/{{ desktop_user }}'
+    SDKMAN_DIR: '{{ sdkman_directory }}'
+  register: 'sdkman_java_candidates'
+  changed_when: false
+  check_mode: false
+
+- name: 'Require an available JetBrains Java 21 runtime'
+  ansible.builtin.assert:
+    that: 'sdkman_java_candidates.stdout | trim | length > 0'
+    fail_msg: 'No JetBrains Java 21 runtime is available in SDKMAN.'
+
+- name: 'Select the JetBrains Java 21 runtime'
+  ansible.builtin.set_fact:
+    sdkman_java_version: '{{ sdkman_java_candidates.stdout | trim }}'
+
+- name: 'Check whether the selected Java runtime is installed'
+  ansible.builtin.stat:
+    path: '{{ sdkman_directory }}/candidates/java/{{ sdkman_java_version }}/bin/java'
+  register: 'sdkman_java_installed'
+
+- name: 'Install the JetBrains Java runtime with Wayland AWT support'
+  become_user: '{{ desktop_user }}'
+  ansible.builtin.shell:
+    cmd: |
+      source "{{ sdkman_directory }}/bin/sdkman-init.sh"
+      sdk install java "{{ sdkman_java_version }}"
+    executable: '/bin/bash'
+  environment:
+    HOME: '/home/{{ desktop_user }}'
+    SDKMAN_DIR: '{{ sdkman_directory }}'
+  when: 'not sdkman_java_installed.stat.exists'
+
+- name: 'Check the current SDKMAN Java runtime'
+  ansible.builtin.stat:
+    path: '{{ sdkman_java_home }}'
+  register: 'sdkman_java_current'
+
+- name: 'Select the JetBrains Java runtime as the default'
+  become_user: '{{ desktop_user }}'
+  ansible.builtin.shell:
+    cmd: |
+      source "{{ sdkman_directory }}/bin/sdkman-init.sh"
+      sdk default java "{{ sdkman_java_version }}"
+    executable: '/bin/bash'
+  environment:
+    HOME: '/home/{{ desktop_user }}'
+    SDKMAN_DIR: '{{ sdkman_directory }}'
+  when: 'sdkman_java_current.stat.lnk_target | default("") != sdkman_java_version'
+
+- name: 'Verify the SDKMAN Java runtime'
+  ansible.builtin.stat:
+    path: '{{ sdkman_java_home }}/bin/java'
+  register: 'sdkman_java_after'
+
+- name: 'Require the SDKMAN Java runtime after installation'
+  ansible.builtin.assert:
+    that: 'sdkman_java_after.stat.exists'

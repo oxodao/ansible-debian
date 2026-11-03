@@ -1,0 +1,139 @@
+---
+- name: 'Create the jadx installation and download directories'
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: 'directory'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+  loop:
+    - '{{ jadx_directory }}'
+    - '{{ jadx_download_directory }}'
+
+- name: 'Resolve the latest jadx release'
+  ansible.builtin.uri:
+    url: 'https://api.github.com/repos/skylot/jadx/releases/latest'
+    return_content: true
+  register: 'jadx_release'
+  check_mode: false
+
+- name: 'Select the latest jadx version and archive'
+  ansible.builtin.set_fact:
+    jadx_version: '{{ jadx_release.json.tag_name | regex_replace("^v", "") }}'
+    jadx_asset: '{{ jadx_release.json.assets | selectattr("name", "match", "^jadx-[0-9].*[.]zip$") | first }}'
+
+- name: 'Check whether the latest jadx is installed'
+  ansible.builtin.stat:
+    path: '{{ jadx_directory }}/{{ jadx_version }}/bin/jadx-gui'
+  register: 'jadx_installed'
+
+- name: 'Create the missing jadx version directory'
+  ansible.builtin.file:
+    path: '{{ jadx_directory }}/{{ jadx_version }}'
+    state: 'directory'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+  when: 'not jadx_installed.stat.exists'
+
+- name: 'Download the missing jadx release'
+  ansible.builtin.get_url:
+    url: '{{ jadx_asset.browser_download_url }}'
+    dest: '{{ jadx_download_directory }}/jadx-{{ jadx_version }}.zip'
+    checksum: '{{ jadx_asset.digest }}'
+    owner: 'root'
+    group: 'root'
+    mode: '0644'
+  when: 'not jadx_installed.stat.exists'
+
+- name: 'Extract the missing jadx release'
+  ansible.builtin.unarchive:
+    src: '{{ jadx_download_directory }}/jadx-{{ jadx_version }}.zip'
+    dest: '{{ jadx_directory }}/{{ jadx_version }}'
+    remote_src: true
+    owner: 'root'
+    group: 'root'
+  when: 'not jadx_installed.stat.exists'
+
+- name: 'Remove the downloaded jadx archive'
+  ansible.builtin.file:
+    path: '{{ jadx_download_directory }}/jadx-{{ jadx_version }}.zip'
+    state: 'absent'
+  when: 'not jadx_installed.stat.exists'
+
+- name: 'Expose the current jadx version'
+  ansible.builtin.file:
+    src: '{{ jadx_directory }}/{{ jadx_version }}'
+    dest: '{{ jadx_current_directory }}'
+    state: 'link'
+    force: true
+
+- name: 'Find obsolete jadx versions'
+  ansible.builtin.find:
+    paths: '{{ jadx_directory }}'
+    file_type: 'directory'
+    patterns: '[0-9]*'
+    excludes: '{{ jadx_version }}'
+  register: 'jadx_obsolete'
+
+- name: 'Remove obsolete jadx versions'
+  ansible.builtin.file:
+    path: '{{ item.path }}'
+    state: 'absent'
+  loop: '{{ jadx_obsolete.files }}'
+  loop_control:
+    label: '{{ item.path }}'
+
+- name: 'Remove the obsolete jadx-gui command symlink'
+  ansible.builtin.file:
+    path: '/usr/bin/jadx-gui'
+    state: 'absent'
+
+- name: 'Create the jadx launcher script'
+  ansible.builtin.copy:
+    dest: '{{ jadx_launcher }}'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+    content: |
+      #!/bin/sh
+      export _JAVA_AWT_WM_NONREPARENTING=1
+      export JAVA_HOME='{{ sdkman_java_home }}'
+      export JADX_GUI_OPTS='{{ jadx_wayland_options }}'
+      exec '{{ jadx_current_directory }}/bin/jadx-gui' "$@"
+
+- name: 'Create the jadx icon directory'
+  ansible.builtin.file:
+    path: '{{ jadx_icon_directory }}'
+    state: 'directory'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+
+- name: 'Install the jadx icon'
+  ansible.builtin.get_url:
+    url: 'https://raw.githubusercontent.com/skylot/jadx/{{ jadx_release.json.tag_name }}/jadx-gui/src/main/resources/logos/jadx-logo.png'
+    dest: '{{ jadx_icon_directory }}/jadx.png'
+    owner: 'root'
+    group: 'root'
+    mode: '0644'
+
+- name: 'Create the jadx desktop launcher'
+  ansible.builtin.copy:
+    dest: '{{ jadx_desktop_file }}'
+    owner: 'root'
+    group: 'root'
+    mode: '0644'
+    content: |
+      [Desktop Entry]
+      Version=1.0
+      Type=Application
+      Name=jadx-gui
+      GenericName=Dex to Java decompiler
+      Comment=Decompile Android APK, DEX, AAB and AAR files
+      Exec={{ jadx_launcher }} %f
+      Icon=jadx
+      Terminal=false
+      StartupNotify=true
+      Categories=Development;IDE;
+      MimeType=application/vnd.android.package-archive;

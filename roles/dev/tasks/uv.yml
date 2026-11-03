@@ -1,0 +1,37 @@
+---
+- name: 'Check whether uv is installed'
+  ansible.builtin.stat:
+    path: '{{ uv_binary }}'
+  register: 'uv_installed'
+
+- name: 'Download the uv installer'
+  ansible.builtin.get_url:
+    url: 'https://astral.sh/uv/install.sh'
+    dest: '/tmp/autodebian-uv-install.sh'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+  when: 'not uv_installed.stat.exists'
+
+- name: 'Install uv without modifying the user shell configuration'
+  become_user: '{{ desktop_user }}'
+  ansible.builtin.command:
+    argv: ['/bin/sh', '/tmp/autodebian-uv-install.sh', '--no-modify-path']
+  environment:
+    HOME: '/home/{{ desktop_user }}'
+    UV_INSTALL_DIR: '{{ uv_directory }}'
+  when: 'not uv_installed.stat.exists'
+
+- name: 'Remove the temporary uv installer'
+  ansible.builtin.file:
+    path: '/tmp/autodebian-uv-install.sh'
+    state: 'absent'
+
+- name: 'Verify the uv installation'
+  ansible.builtin.stat:
+    path: '{{ uv_binary }}'
+  register: 'uv_installed_after'
+
+- name: 'Require uv after installation'
+  ansible.builtin.assert:
+    that: 'uv_installed_after.stat.exists'

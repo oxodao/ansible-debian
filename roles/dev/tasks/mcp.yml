@@ -1,0 +1,164 @@
+---
+- name: 'Create the jadx MCP server and download directories'
+  ansible.builtin.file:
+    path: '{{ item }}'
+    state: 'directory'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+  loop:
+    - '{{ jadx_mcp_directory }}'
+    - '{{ jadx_download_directory }}'
+
+- name: 'Resolve the latest jadx AI MCP release'
+  ansible.builtin.uri:
+    url: 'https://api.github.com/repos/zinja-coder/jadx-ai-mcp/releases/latest'
+    return_content: true
+  register: 'jadx_mcp_release'
+  check_mode: false
+
+- name: 'Select the latest jadx AI MCP version and archives'
+  ansible.builtin.set_fact:
+    jadx_mcp_version: '{{ jadx_mcp_release.json.tag_name | regex_replace("^v", "") }}'
+    jadx_mcp_plugin_asset: '{{ jadx_mcp_release.json.assets | selectattr("name", "match", "^jadx-ai-mcp-[0-9].*[.]jar$") | first }}'
+    jadx_mcp_server_asset: '{{ jadx_mcp_release.json.assets | selectattr("name", "match", "^jadx-mcp-server-[0-9].*[.]zip$") | first }}'
+
+- name: 'Check whether the latest jadx MCP server is installed'
+  ansible.builtin.stat:
+    path: '{{ jadx_mcp_directory }}/{{ jadx_mcp_version }}/jadx_mcp_server.py'
+  register: 'jadx_mcp_installed'
+
+- name: 'Create the missing jadx MCP version directory'
+  ansible.builtin.file:
+    path: '{{ jadx_mcp_directory }}/{{ jadx_mcp_version }}'
+    state: 'directory'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+  when: 'not jadx_mcp_installed.stat.exists'
+
+- name: 'Download the missing jadx MCP server'
+  ansible.builtin.get_url:
+    url: '{{ jadx_mcp_server_asset.browser_download_url }}'
+    dest: '{{ jadx_download_directory }}/jadx-mcp-server-{{ jadx_mcp_version }}.zip'
+    checksum: '{{ jadx_mcp_server_asset.digest }}'
+    owner: 'root'
+    group: 'root'
+    mode: '0644'
+  when: 'not jadx_mcp_installed.stat.exists'
+
+- name: 'Extract the missing jadx MCP server'
+  ansible.builtin.unarchive:
+    src: '{{ jadx_download_directory }}/jadx-mcp-server-{{ jadx_mcp_version }}.zip'
+    dest: '{{ jadx_mcp_directory }}/{{ jadx_mcp_version }}'
+    remote_src: true
+    extra_opts: ['--strip-components=1']
+    owner: 'root'
+    group: 'root'
+  when: 'not jadx_mcp_installed.stat.exists'
+
+- name: 'Remove the downloaded jadx MCP archive'
+  ansible.builtin.file:
+    path: '{{ jadx_download_directory }}/jadx-mcp-server-{{ jadx_mcp_version }}.zip'
+    state: 'absent'
+  when: 'not jadx_mcp_installed.stat.exists'
+
+- name: 'Expose the current jadx MCP server'
+  ansible.builtin.file:
+    src: '{{ jadx_mcp_directory }}/{{ jadx_mcp_version }}'
+    dest: '{{ jadx_mcp_current_directory }}'
+    state: 'link'
+    force: true
+
+- name: 'Find obsolete jadx MCP versions'
+  ansible.builtin.find:
+    paths: '{{ jadx_mcp_directory }}'
+    file_type: 'directory'
+    patterns: '[0-9]*'
+    excludes: '{{ jadx_mcp_version }}'
+  register: 'jadx_mcp_obsolete'
+
+- name: 'Remove obsolete jadx MCP versions'
+  ansible.builtin.file:
+    path: '{{ item.path }}'
+    state: 'absent'
+  loop: '{{ jadx_mcp_obsolete.files }}'
+  loop_control:
+    label: '{{ item.path }}'
+
+- name: 'Check whether the jadx MCP server environment exists'
+  ansible.builtin.stat:
+    path: '{{ jadx_mcp_current_directory }}/venv/bin/python'
+  register: 'jadx_mcp_environment'
+
+- name: 'Create the jadx MCP server virtual environment'
+  ansible.builtin.command:
+    argv:
+      - '{{ uv_binary }}'
+      - 'venv'
+      - '--python'
+      - '/usr/bin/python3'
+      - '{{ jadx_mcp_current_directory }}/venv'
+  when: 'not jadx_mcp_environment.stat.exists'
+
+- name: 'Install the jadx MCP server dependencies'
+  ansible.builtin.command:
+    argv:
+      - '{{ uv_binary }}'
+      - 'pip'
+      - 'install'
+      - '--python'
+      - '{{ jadx_mcp_current_directory }}/venv/bin/python'
+      - '-r'
+      - '{{ jadx_mcp_current_directory }}/requirements.txt'
+  register: 'jadx_mcp_dependencies'
+  changed_when: 'jadx_mcp_dependencies.stdout is search("Installed")'
+
+- name: 'Create the jadx MCP server launcher'
+  ansible.builtin.copy:
+    dest: '/usr/local/bin/jadx-mcp-server'
+    owner: 'root'
+    group: 'root'
+    mode: '0755'
+    content: |
+      #!/bin/sh
+      exec '{{ jadx_mcp_current_directory }}/venv/bin/python' '{{ jadx_mcp_current_directory }}/jadx_mcp_server.py' "$@"
+
+- name: 'Create the jadx plugins dropins directory'
+  ansible.builtin.file:
+    path: '{{ jadx_plugins_directory }}/dropins'
+    state: 'directory'
+    owner: '{{ desktop_user }}'
+    group: '{{ desktop_gid }}'
+    mode: '0755'
+
+- name: 'Check whether the latest jadx AI MCP plugin is installed'
+  ansible.builtin.stat:
+    path: '{{ jadx_plugins_directory }}/dropins/jadx-ai-mcp-{{ jadx_mcp_version }}.jar'
+  register: 'jadx_mcp_plugin_installed'
+
+- name: 'Download the missing jadx AI MCP plugin'
+  ansible.builtin.get_url:
+    url: '{{ jadx_mcp_plugin_asset.browser_download_url }}'
+    dest: '{{ jadx_plugins_directory }}/dropins/jadx-ai-mcp-{{ jadx_mcp_version }}.jar'
+    checksum: '{{ jadx_mcp_plugin_asset.digest }}'
+    owner: '{{ desktop_user }}'
+    group: '{{ desktop_gid }}'
+    mode: '0644'
+  when: 'not jadx_mcp_plugin_installed.stat.exists'
+
+- name: 'Find obsolete jadx AI MCP plugins'
+  ansible.builtin.find:
+    paths: '{{ jadx_plugins_directory }}/dropins'
+    file_type: 'file'
+    patterns: 'jadx-ai-mcp-*.jar'
+    excludes: 'jadx-ai-mcp-{{ jadx_mcp_version }}.jar'
+  register: 'jadx_mcp_plugin_obsolete'
+
+- name: 'Remove obsolete jadx AI MCP plugins'
+  ansible.builtin.file:
+    path: '{{ item.path }}'
+    state: 'absent'
+  loop: '{{ jadx_mcp_plugin_obsolete.files }}'
+  loop_control:
+    label: '{{ item.path }}'

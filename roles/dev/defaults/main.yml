@@ -3,6 +3,26 @@ sdkman_directory: '/home/{{ desktop_user }}/.sdkman'
 sdkman_temporary_home: '/tmp/autodebian-sdkman-home-{{ desktop_user }}'
 nvm_directory: '/home/{{ desktop_user }}/.nvm'
 
+# JetBrains Runtime : son toolkit AWT supporte Wayland nativement (WLToolkit).
+# La version 21 est resolue via SDKMAN au moment de l'installation.
+sdkman_java_home: '{{ sdkman_directory }}/candidates/java/current'
+
+jadx_directory: '/opt/jadx'
+jadx_current_directory: '{{ jadx_directory }}/current'
+jadx_download_directory: '/tmp/autodebian-jadx'
+jadx_icon_directory: '/usr/share/icons/hicolor/256x256/apps'
+jadx_desktop_file: '/usr/share/applications/jadx-gui.desktop'
+jadx_launcher: '/usr/bin/jadx'
+# Le JetBrains Runtime supporte Swing/AWT natif sur Wayland via WLToolkit.
+jadx_wayland_options: '-Dawt.toolkit.name=WLToolkit'
+
+jadx_plugins_directory: '/home/{{ desktop_user }}/.config/jadx/plugins'
+jadx_mcp_directory: '{{ jadx_directory }}/mcp'
+jadx_mcp_current_directory: '{{ jadx_mcp_directory }}/current'
+
+uv_directory: '/home/{{ desktop_user }}/.local/bin'
+uv_binary: '{{ uv_directory }}/uv'
+
 vscode_directory: '/opt/vscode'
 vscode_download_directory: '/tmp/autodebian-vscode'
 vscode_architectures:
