@@ -27,6 +27,29 @@
     path: '/tmp/autodebian-nvm-install.sh'
     state: 'absent'
 
+- name: 'Install the latest Node.js LTS release with NVM'
+  become_user: '{{ desktop_user }}'
+  ansible.builtin.shell:
+    cmd: |
+      source "{{ nvm_directory }}/nvm.sh"
+      nvm install --lts
+    executable: '/bin/bash'
+  environment:
+    NVM_DIR: '{{ nvm_directory }}'
+  register: 'nvm_lts'
+  changed_when: '"is already installed" not in nvm_lts.stdout'
+
+- name: 'Select the Node.js LTS release as the NVM default'
+  become_user: '{{ desktop_user }}'
+  ansible.builtin.shell:
+    cmd: |
+      source "{{ nvm_directory }}/nvm.sh"
+      nvm alias default 'lts/*'
+    executable: '/bin/bash'
+  environment:
+    NVM_DIR: '{{ nvm_directory }}'
+  changed_when: false
+
 - name: 'Verify the NVM installation'
   ansible.builtin.stat:
     path: '{{ nvm_directory }}/nvm.sh'

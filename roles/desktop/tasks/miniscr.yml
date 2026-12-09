@@ -10,7 +10,7 @@
 
 - name: 'Select the architecture-independent Debian package'
   ansible.builtin.set_fact:
-    miniscr_assets: '{{ miniscr_release.json.assets | selectattr("name", "match", "^miniscr_.*_all\\.deb$") | list }}'
+    miniscr_assets: '{{ miniscr_release.json.assets | selectattr("name", "match", "^miniscr_.*_all\.deb$") | list }}'
 
 - name: 'Require a unique published Debian package'
   ansible.builtin.assert:

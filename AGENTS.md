@@ -106,9 +106,11 @@ possible ; distinguer les changements réellement nécessaires des vérification
   Supprimer l'ancien fallback `/usr/local/etc/sway/config` au déploiement.
   Le portage i3 vers Sway est géré séparément dans le dépôt des dotfiles.
 - `desktop/tasks/terminal.yml` regroupe Alacritty, tmux, jq, Zsh/Oh My Zsh,
-  Neovim, eza, direnv, Git Delta/LFS, les utilitaires shell, Hack Nerd Font et
-  OpenCode. Installer OpenCode avec le script officiel comme `desktop_user`,
-  `--no-modify-path`, dans `~/.opencode/bin`, et ne pas modifier les dotfiles.
+  Neovim, `python3-pynvim` (provider Python de Neovim, requis par vdebug),
+  tree-sitter-cli, eza, direnv, Git Delta/LFS, les utilitaires shell,
+  Hack Nerd Font et OpenCode. Installer OpenCode avec le script officiel comme
+  `desktop_user`, `--no-modify-path`, dans `~/.opencode/bin`, et ne pas modifier
+  les dotfiles.
   Ne pas installer automatiquement toutes les stacks de développement évoquées
   dans les intégrations facultatives des dotfiles (Docker, Java, PHP, Node, etc.).
 - `desktop/tasks/metaprint.yml`, importé par `terminal.yml`, télécharge le binaire Linux de la dernière release GitHub
@@ -125,14 +127,18 @@ possible ; distinguer les changements réellement nécessaires des vérification
 - Installer `polkitd` et `mate-polkit` : l'agent de session est
   `/usr/libexec/polkit-mate-authentication-agent-1`. L'ancien agent GNOME n'est plus
   fourni par Sid. L'utilisateur adapte ses dotfiles pour lancer l'agent MATE.
-- Utiliser GCR (`gcr4`) avec GNOME Keyring, libsecret et Seahorse pour mémoriser les
-  passphrases SSH. Ne pas installer `libpam-gnome-keyring` : purger le paquet et
+- Utiliser GNOME Keyring, libsecret et Seahorse comme Secret Service D-Bus pour
+  les applications et le portail Secret. Depuis le passage à l'agent SSH de
+  Bitwarden, `gcr4` n'est plus une dépendance directe : ne pas activer
+  `gcr-ssh-agent.socket`, ne pas exporter `SSH_AUTH_SOCK` dans le lanceur de
+  session, et arrêter l'agent GCR laissé par une ancienne exécution.
+- Ne pas installer `libpam-gnome-keyring` : purger le paquet et
   le bloquer par un pin APT `-1`. Sinon swaylock (via `common-auth`) déverrouille
   le trousseau texte avec le mot de passe de session, qui devient son mot de passe
   principal et le chiffre à la prochaine écriture.
-  Activer les unités utilisateur fournies par les paquets, sans
-  service personnalisé ni linger. Exporter `SSH_AUTH_SOCK=$XDG_RUNTIME_DIR/gcr/ssh`.
-- L'utilisateur remplace l'ancien export du socket et retire l'unité OpenSSH
+  Activer l'unité utilisateur fournie par le paquet, sans
+  service personnalisé ni linger.
+- L'utilisateur définit `SSH_AUTH_SOCK` vers Bitwarden et retire l'unité OpenSSH
   `ssh-agent.service` ainsi que son lien d'activation dans ses dotfiles. Arrêter
   l'ancien agent encore chargé, sans réécrire les fichiers du dépôt.
 - L'autologin est associé à un trousseau login par défaut sans mot de passe,
@@ -144,20 +150,21 @@ possible ; distinguer les changements réellement nécessaires des vérification
   via Ansible puis passer son mot de passe à vide via l'API GNOME Keyring en
   conservant tous ses secrets. Aucun mot de passe dans les arguments ou les logs :
   transmission sur stdin, `stdin_add_newline: false`, tâches `no_log: true`.
-  La passphrase de la clé
-  est enregistrée au premier usage avec l'option de mémorisation de GCR ; garder
+  La passphrase de la clé est gérée par Bitwarden ; garder
   la clé privée et son `.pub` ensemble dans `~/.ssh`.
 - Seuls le lanceur de session et la configuration greetd restent dans les
   templates du rôle desktop. Pas de verrouillage ni de redémarrage automatique
   du bureau : greetd est activé pour le prochain démarrage.
 - Le rôle `dev` regroupe Ansible (paquets Debian `ansible`, `ssh-askpass`, `yamllint` et
   `python-is-python3` pour les vérifications du dépôt, tag `ansible`), Docker, VS Code, les IDE JetBrains, SDKMAN, NVM,
-  uv (installateur officiel avec `--no-modify-path` dans `~/.local/bin`, tag `python`) et Bruno. Docker vient des paquets Debian (`docker.io`, `docker-compose`,
+  uv (installateur officiel avec `--no-modify-path` dans `~/.local/bin`, tag `python`) et Bruno. Docker vient des paquets Debian (`docker.io`, `docker-cli`, `docker-compose`,
   `docker-buildx`), l'utilisateur est ajouté au groupe `docker` et le service
   est activé.
 - Installer SDKMAN dans `~/.sdkman` et NVM dans `~/.nvm` en tant qu'utilisateur.
   Ne pas modifier `.zshrc` : les dotfiles les chargent déjà. Pour SDKMAN, utiliser
   un `HOME`/`ZDOTDIR` temporaire pendant l'installeur ; pour NVM, `PROFILE=/dev/null`.
+  Installer ensuite le dernier Node LTS avec `nvm install --lts` et le sélectionner
+  par défaut avec `nvm alias default 'lts/*'`.
 - Installer ensuite via SDKMAN le dernier runtime Java 21 JetBrains (identifiant
   `-jbr`, résolu au moment du déploiement, sans version codée en dur) et le
   sélectionner avec `sdk default`. JBR fournit le toolkit AWT `WLToolkit` pour

@@ -20,7 +20,7 @@
       tags: ['firefox']
     - role: 'dev'
       tags: ['dev']
-    - role: 'games'
-      tags: ['games']
     - role: 'flatpak'
       tags: ['flatpak']
+    - role: 'games'
+      tags: ['games']

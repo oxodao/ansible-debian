@@ -23,7 +23,7 @@
 - name: 'Plymouth'
   ansible.builtin.import_tasks: 'plymouth.yml'
 
-- name: 'Install terminal tools and the SSH agent'
+- name: 'Install terminal tools and the Secret Service keyring'
   ansible.builtin.import_tasks: 'terminal.yml'
   tags: ['terminal']
 

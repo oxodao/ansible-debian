@@ -1,4 +1,4 @@
-"""Offline checks for terminal tools, Rofi plugins and GCR keyring integration."""
+"""Offline checks for terminal tools, Rofi plugins and keyring integration."""
 from pathlib import Path
 import unittest
 
@@ -13,9 +13,16 @@ class DesktopToolsTests(unittest.TestCase):
     def test_terminal_packages_cover_the_core_dotfiles_commands(self):
         tasks = yaml.safe_load((TASKS / 'terminal.yml').read_text())
         packages = tasks[0]['ansible.builtin.apt']['name']
-        for package in ['alacritty', 'tmux', 'jq', 'zsh', 'neovim', 'eza', 'direnv', 'git-delta', 'git-lfs', 'openssh-client', 'rsync', 'curl', 'ripgrep', 'fd-find']:
+        for package in ['alacritty', 'tmux', 'jq', 'zsh', 'neovim', 'python3-pynvim', 'tree-sitter-cli', 'eza', 'direnv', 'git-delta', 'git-lfs', 'openssh-client', 'rsync', 'curl', 'ripgrep', 'fd-find']:
             self.assertIn(package, packages)
         self.assertTrue(any(task.get('ansible.builtin.git', {}).get('dest') == '/home/{{ desktop_user }}/.oh-my-zsh' for task in tasks))
+        clone = next(task for task in tasks if task.get('ansible.builtin.git', {}).get('dest') == '/home/{{ desktop_user }}/.oh-my-zsh')
+        self.assertNotIn('depth', clone['ansible.builtin.git'])
+        shallow = next(task for task in tasks if task['name'].startswith('Check whether the Oh My Zsh checkout is shallow'))
+        self.assertEqual(shallow['ansible.builtin.stat']['path'], '/home/{{ desktop_user }}/.oh-my-zsh/.git/shallow')
+        unshallow = next(task for task in tasks if task['name'].startswith('Complete the Oh My Zsh history'))
+        self.assertEqual(unshallow['ansible.builtin.command']['argv'], ['git', 'fetch', '--unshallow'])
+        self.assertEqual(unshallow['when'], 'omz_shallow.stat.exists')
 
     def test_existing_zsh_startup_files_are_not_overwritten(self):
         tasks = yaml.safe_load((TASKS / 'terminal.yml').read_text())
@@ -44,22 +51,28 @@ class DesktopToolsTests(unittest.TestCase):
         source = (ROOT / 'roles/desktop/files/mattboll.zsh-theme').read_text()
         self.assertIn('${#p}', source)
 
-    def test_uses_packaged_gcr_and_keyring_units_without_creating_ssh_keys(self):
+    def test_uses_packaged_keyring_units_without_a_system_ssh_agent(self):
         tasks = yaml.safe_load((TASKS / 'keyring.yml').read_text())
         packages = tasks[0]['ansible.builtin.apt']['name']
-        for package in ['gcr4', 'gnome-keyring', 'seahorse']:
+        for package in ['gnome-keyring', 'seahorse']:
             self.assertIn(package, packages)
-        units = next(task for task in tasks if task.get('ansible.builtin.systemd_service', {}).get('scope') == 'global')
+        self.assertNotIn('gcr4', packages)
+        units = next(task for task in tasks if task.get('ansible.builtin.systemd_service', {}).get('name') == 'gnome-keyring-daemon.service')
         self.assertEqual(units['ansible.builtin.systemd_service']['scope'], 'global')
-        self.assertEqual(units['loop'], ['gnome-keyring-daemon.service', 'gcr-ssh-agent.socket'])
+        self.assertTrue(units['ansible.builtin.systemd_service']['enabled'])
+        gcr = next(task for task in tasks if task.get('ansible.builtin.systemd_service', {}).get('name') == 'gcr-ssh-agent.socket')
+        self.assertEqual(gcr['ansible.builtin.systemd_service']['scope'], 'global')
+        self.assertFalse(gcr['ansible.builtin.systemd_service']['enabled'])
         runtime = next(task for task in tasks if 'block' in task)
         self.assertEqual(runtime['become_user'], '{{ desktop_user }}')
         self.assertEqual(runtime['when'], 'keyring_user_bus.stat.exists')
         stop = next(task for task in runtime['block'] if task.get('ansible.builtin.systemd_service', {}).get('name') == 'ssh-agent.service')
         self.assertEqual(stop['ansible.builtin.systemd_service']['state'], 'stopped')
         self.assertNotIn('enabled', stop['ansible.builtin.systemd_service'])
+        self.assertTrue(any(task.get('loop') == ['gcr-ssh-agent.socket', 'gcr-ssh-agent.service'] for task in runtime['block']))
+        self.assertFalse(any('gcr-ssh-agent' in str(task) and task.get('ansible.builtin.systemd_service', {}).get('state') == 'started' for task in runtime['block']))
         launcher = (ROOT / 'roles/desktop/templates/start-sway.sh.j2').read_text()
-        self.assertIn('export SSH_AUTH_SOCK="${XDG_RUNTIME_DIR}/gcr/ssh"', launcher)
+        self.assertNotIn('SSH_AUTH_SOCK', launcher)
         self.assertIn('/var/lib/flatpak/exports/share', launcher)
         self.assertIn('${HOME}/.local/share/flatpak/exports/share', launcher)
         self.assertFalse(any('ansible.builtin.shell' in task for task in tasks))
@@ -178,6 +191,8 @@ class DesktopToolsTests(unittest.TestCase):
             'gstreamer1.0-libav', 'gstreamer1.0-plugins-good',
             'xdg-user-dirs', 'xdg-utils', 'libglib2.0-bin',
             'swaylock',
+            'swaybg',
+            'waybar',
             'xdg-desktop-portal', 'xdg-desktop-portal-gtk', 'xdg-desktop-portal-wlr',
             'lm-sensors', 'upower', 'alsa-utils',
         ]:

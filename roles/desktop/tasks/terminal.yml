@@ -27,9 +27,11 @@
       - 'lm-sensors'
       - 'neovim'
       - 'openssh-client'
+      - 'python3-pynvim'
       - 'ripgrep'
       - 'rsync'
       - 'tmux'
+      - 'tree-sitter-cli'
       - 'unzip'
       - 'wget'
       - 'xclip'
@@ -71,13 +73,24 @@
   ansible.builtin.import_tasks: 'fonts.yml'
   tags: ['fonts']
 
+- name: 'Check whether the Oh My Zsh checkout is shallow'
+  ansible.builtin.stat:
+    path: '/home/{{ desktop_user }}/.oh-my-zsh/.git/shallow'
+  register: 'omz_shallow'
+
+- name: 'Complete the Oh My Zsh history before updating it'
+  become_user: '{{ desktop_user }}'
+  ansible.builtin.command:
+    argv: ['git', 'fetch', '--unshallow']
+    chdir: '/home/{{ desktop_user }}/.oh-my-zsh'
+  when: 'omz_shallow.stat.exists'
+
 - name: 'Fetch Oh My Zsh without executing its installer'
   become_user: '{{ desktop_user }}'
   ansible.builtin.git:
     repo: 'https://github.com/ohmyzsh/ohmyzsh.git'
     dest: '/home/{{ desktop_user }}/.oh-my-zsh'
     version: 'master'
-    depth: 1
 
 - name: 'Create the Oh My Zsh custom themes directory'
   ansible.builtin.file:
@@ -116,6 +129,6 @@
     name: '{{ desktop_user }}'
     shell: '/usr/bin/zsh'
 
-- name: 'Integrate the keyring and the GCR SSH agent'
+- name: 'Integrate the Secret Service keyring'
   ansible.builtin.import_tasks: 'keyring.yml'
   tags: ['keyring']

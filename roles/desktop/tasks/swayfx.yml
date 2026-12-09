@@ -45,10 +45,12 @@
     argv:
       - 'meson'
       - 'setup'
+      - '--reconfigure'
       - 'build'
       - '--prefix=/usr/local'
       - '--libdir=lib'
       - '--buildtype=release'
+      - '-Dwerror=false'
       - '-Dwlroots:examples=false'
       - '-Dwlroots:backends=drm,libinput'
       - '-Dwlroots:renderers=gles2'
@@ -57,7 +59,7 @@
       - '-Dscenefx:examples=false'
       - '-Dtray=disabled'
     chdir: '{{ swayfx_source_directory }}'
-    creates: '{{ swayfx_source_directory }}/build/build.ninja'
+  changed_when: false
 
 - name: 'Compile SwayFX without root privileges'
   become_user: '{{ desktop_user }}'

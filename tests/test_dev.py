@@ -31,7 +31,7 @@ class DevTests(unittest.TestCase):
     def test_docker_uses_debian_packages_and_activates_the_service(self):
         tasks = yaml.safe_load((ROLE / 'tasks/docker.yml').read_text())
         packages = tasks[0]['ansible.builtin.apt']['name']
-        self.assertEqual(packages, ['docker.io', 'docker-compose', 'docker-buildx'])
+        self.assertEqual(packages, ['docker.io', 'docker-cli', 'docker-compose', 'docker-buildx'])
         account = tasks[1]['ansible.builtin.user']
         self.assertEqual(account['name'], '{{ desktop_user }}')
         self.assertEqual(account['groups'], 'docker')
@@ -56,6 +56,13 @@ class DevTests(unittest.TestCase):
         self.assertEqual(install['become_user'], '{{ desktop_user }}')
         self.assertEqual(install['environment']['NVM_DIR'], '{{ nvm_directory }}')
         self.assertEqual(install['environment']['PROFILE'], '/dev/null')
+        lts = next(task for task in tasks if task['name'].startswith('Install the latest Node.js LTS'))
+        self.assertEqual(lts['become_user'], '{{ desktop_user }}')
+        self.assertEqual(lts['environment']['NVM_DIR'], '{{ nvm_directory }}')
+        self.assertIn('nvm install --lts', lts['ansible.builtin.shell']['cmd'])
+        self.assertIn('is already installed', lts['changed_when'])
+        default = next(task for task in tasks if task['name'].startswith('Select the Node.js LTS'))
+        self.assertIn("nvm alias default 'lts/*'", default['ansible.builtin.shell']['cmd'])
         self.assertFalse(any('lineinfile' in task or '.zshrc' in str(task) for task in tasks))
 
     def test_uv_installs_in_the_user_local_bin_without_touching_the_shell(self):
@@ -156,7 +163,12 @@ class DevTests(unittest.TestCase):
         self.assertEqual(server['ansible.builtin.get_url']['checksum'], '{{ jadx_mcp_server_asset.digest }}')
         self.assertEqual(server['when'], 'not jadx_mcp_installed.stat.exists')
         extract = next(task for task in tasks if task['name'].startswith('Extract the missing jadx MCP'))
-        self.assertEqual(extract['ansible.builtin.unarchive']['extra_opts'], ['--strip-components=1'])
+        self.assertEqual(extract['ansible.builtin.unarchive']['dest'], '{{ jadx_download_directory }}')
+        self.assertNotIn('extra_opts', extract['ansible.builtin.unarchive'])
+        install = next(task for task in tasks if task['name'].startswith('Install the extracted jadx MCP'))
+        self.assertEqual(install['ansible.builtin.copy']['src'], '{{ jadx_download_directory }}/jadx-mcp-server/')
+        self.assertEqual(install['ansible.builtin.copy']['dest'], '{{ jadx_mcp_directory }}/{{ jadx_mcp_version }}/')
+        self.assertTrue(install['ansible.builtin.copy']['remote_src'])
         current = next(task for task in tasks if task['name'].startswith('Expose the current jadx MCP'))
         self.assertEqual(current['ansible.builtin.file']['dest'], '{{ jadx_mcp_current_directory }}')
         find_old = next(task for task in tasks if task['name'].startswith('Find obsolete jadx MCP'))

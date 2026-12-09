@@ -47,20 +47,29 @@
     mode: '0644'
   when: 'not jadx_mcp_installed.stat.exists'
 
-- name: 'Extract the missing jadx MCP server'
+- name: 'Extract the missing jadx MCP server into the download directory'
   ansible.builtin.unarchive:
     src: '{{ jadx_download_directory }}/jadx-mcp-server-{{ jadx_mcp_version }}.zip'
-    dest: '{{ jadx_mcp_directory }}/{{ jadx_mcp_version }}'
+    dest: '{{ jadx_download_directory }}'
     remote_src: true
-    extra_opts: ['--strip-components=1']
+  when: 'not jadx_mcp_installed.stat.exists'
+
+- name: 'Install the extracted jadx MCP server files'
+  ansible.builtin.copy:
+    src: '{{ jadx_download_directory }}/jadx-mcp-server/'
+    dest: '{{ jadx_mcp_directory }}/{{ jadx_mcp_version }}/'
+    remote_src: true
     owner: 'root'
     group: 'root'
   when: 'not jadx_mcp_installed.stat.exists'
 
-- name: 'Remove the downloaded jadx MCP archive'
+- name: 'Remove the downloaded jadx MCP archive and extracted directory'
   ansible.builtin.file:
-    path: '{{ jadx_download_directory }}/jadx-mcp-server-{{ jadx_mcp_version }}.zip'
+    path: '{{ item }}'
     state: 'absent'
+  loop:
+    - '{{ jadx_download_directory }}/jadx-mcp-server-{{ jadx_mcp_version }}.zip'
+    - '{{ jadx_download_directory }}/jadx-mcp-server'
   when: 'not jadx_mcp_installed.stat.exists'
 
 - name: 'Expose the current jadx MCP server'

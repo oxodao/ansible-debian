@@ -1,10 +1,9 @@
 ---
-- name: 'Install the Secret Service keyring and its SSH integration'
+- name: 'Install the Secret Service keyring'
   ansible.builtin.apt:
     state: 'present'
     install_recommends: false
     name:
-      - 'gcr4'
       - 'gnome-keyring'
       - 'libsecret-1-0'
       - 'python3-dbus'
@@ -59,14 +58,17 @@
     mode: '0600'
     force: false
 
-- name: 'Enable the packaged user keyring and SSH agent units for logins'
+- name: 'Keep the GCR SSH agent disabled because Bitwarden provides SSH_AUTH_SOCK'
   ansible.builtin.systemd_service:
-    name: '{{ item }}'
+    name: 'gcr-ssh-agent.socket'
+    scope: 'global'
+    enabled: false
+
+- name: 'Enable the packaged keyring unit for logins'
+  ansible.builtin.systemd_service:
+    name: 'gnome-keyring-daemon.service'
     scope: 'global'
     enabled: true
-  loop:
-    - 'gnome-keyring-daemon.service'
-    - 'gcr-ssh-agent.socket'
 
 - name: 'Locate the desktop user manager bus'
   ansible.builtin.stat:
@@ -97,7 +99,16 @@
         state: 'stopped'
       when: 'keyring_legacy_agent.stdout == "loaded"'
 
-    - name: 'Start the packaged keyring and GCR socket for this session'
+    - name: 'Stop the GCR SSH agent left by an earlier run'
+      ansible.builtin.systemd_service:
+        name: '{{ item }}'
+        scope: 'user'
+        state: 'stopped'
+      loop:
+        - 'gcr-ssh-agent.socket'
+        - 'gcr-ssh-agent.service'
+
+    - name: 'Start the packaged keyring for this session'
       ansible.builtin.systemd_service:
         name: '{{ item }}'
         scope: 'user'
@@ -105,7 +116,6 @@
       loop:
         - 'gnome-keyring-daemon.socket'
         - 'gnome-keyring-daemon.service'
-        - 'gcr-ssh-agent.socket'
 
 - name: 'Require the desktop user session bus for keyring password management'
   ansible.builtin.assert:
