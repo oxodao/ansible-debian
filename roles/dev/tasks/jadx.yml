@@ -99,7 +99,7 @@
       #!/bin/sh
       export _JAVA_AWT_WM_NONREPARENTING=1
       export JAVA_HOME='{{ sdkman_java_home }}'
-      export JADX_GUI_OPTS='{{ jadx_wayland_options }}'
+      export JADX_GUI_OPTS='{{ jadx_toolkit_options }}'
       exec '{{ jadx_current_directory }}/bin/jadx-gui' "$@"
 
 - name: 'Create the jadx icon directory'

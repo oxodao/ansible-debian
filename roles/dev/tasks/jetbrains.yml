@@ -84,6 +84,16 @@
     label: '{{ item.item.display_name }}'
   when: 'not jetbrains_installed.results[jetbrains_index].stat.exists'
 
+- name: 'Force the X11 toolkit in the JetBrains launchers'
+  ansible.builtin.replace:
+    path: '{{ jetbrains_directory }}/{{ item.item.name }}-{{ item.json[item.item.code][0].version }}/bin/{{ item.item.name }}64.vmoptions'
+    regexp: '^-Dawt\.toolkit\.name=auto$'
+    replace: '-Dawt.toolkit.name=XToolkit'
+  loop: '{{ jetbrains_releases.results }}'
+  loop_control:
+    label: '{{ item.item.display_name }}'
+  when: 'jetbrains_force_xtoolkit'
+
 - name: 'Expose the current JetBrains versions under /opt'
   ansible.builtin.file:
     src: '{{ jetbrains_directory }}/{{ item.item.name }}-{{ item.json[item.item.code][0].version }}'

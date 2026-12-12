@@ -165,10 +165,11 @@ possible ; distinguer les changements réellement nécessaires des vérification
   un `HOME`/`ZDOTDIR` temporaire pendant l'installeur ; pour NVM, `PROFILE=/dev/null`.
   Installer ensuite le dernier Node LTS avec `nvm install --lts` et le sélectionner
   par défaut avec `nvm alias default 'lts/*'`.
-- Installer ensuite via SDKMAN le dernier runtime Java 21 JetBrains (identifiant
+- Installer ensuite via SDKMAN le dernier runtime Java 25 JetBrains (identifiant
   `-jbr`, résolu au moment du déploiement, sans version codée en dur) et le
   sélectionner avec `sdk default`. JBR fournit le toolkit AWT `WLToolkit` pour
-  Wayland.
+  Wayland. Le JBR 21 n'implémente pas `WLComponentPeer.setFont` et fait planter
+  jadx au démarrage ; ne pas revenir au JBR 21.
 - Installer jadx dans `/opt/jadx` depuis la dernière release GitHub (archive
   `jadx-<version>.zip`, digest SHA-256 vérifié, extraite dans
   `/opt/jadx/<version>` puis exposée par le lien `/opt/jadx/current`, anciennes
@@ -176,8 +177,10 @@ possible ; distinguer les changements réellement nécessaires des vérification
   runtime Java embarqué : le lanceur utilise `JAVA_HOME` du runtime JBR SDKMAN.
   Exposer l'icône dans le thème hicolor et un unique script `/usr/bin/jadx` qui
   lance `jadx-gui` via `/opt/jadx/current` en exportant `JAVA_HOME`,
-  `JADX_GUI_OPTS=-Dawt.toolkit.name=WLToolkit` et
-  `_JAVA_AWT_WM_NONREPARENTING=1` (repli XWayland). Ne pas exposer la CLI ni de
+  `JADX_GUI_OPTS` (`-Dawt.toolkit.name=WLToolkit` par défaut, ou `XToolkit` si
+  `jadx_force_xtoolkit` est vrai) et `_JAVA_AWT_WM_NONREPARENTING=1` (repli
+  XWayland). `WLToolkit` rend le texte sans anti-aliasing ; forcer `XToolkit`
+  sur une machine où le rendu doit rester lisible. Ne pas exposer la CLI ni de
   lien `/usr/bin/jadx-gui`. Le lanceur
   `/usr/share/applications/jadx-gui.desktop` appelle ce script.
 - Installer le plugin MCP `jadx-ai-mcp` dans le répertoire `dropins` de jadx
@@ -197,6 +200,10 @@ possible ; distinguer les changements réellement nécessaires des vérification
   version dans `/opt/jetbrains/<produit>-<version>` et exposer des liens stables
   `/opt/<produit>` et `/usr/bin/<commande>`. Ne pas retélécharger une version
   déjà installée. Les lanceurs `.desktop` pointent vers ces liens.
+  Sur une machine Sway multi-écran, `jetbrains_force_xtoolkit` force
+  `-Dawt.toolkit.name=XToolkit` dans les lanceurs, car `WLToolkit` calcule mal
+  la géométrie des fenêtres et des clics avec plusieurs sorties. Laisser la
+  variable à `false` sur une machine mono-écran qui garde le Wayland natif.
 - Bruno est installé depuis Flathub (`com.usebruno.Bruno`), avec le tag `dev`
   en plus du rôle flatpak. Les mises à jour automatiques concernent les Flatpak
   système, pas APT, JetBrains ni VS Code.

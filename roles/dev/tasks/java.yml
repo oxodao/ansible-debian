@@ -1,10 +1,10 @@
 ---
-- name: 'Resolve the latest JetBrains Java 21 runtime available in SDKMAN'
+- name: 'Resolve the latest JetBrains Java 25 runtime available in SDKMAN'
   become_user: '{{ desktop_user }}'
   ansible.builtin.shell:
     cmd: |
       source "{{ sdkman_directory }}/bin/sdkman-init.sh"
-      sdk list java | sed -nE 's/.*\| ([0-9][^ ]*-jbr) *$/\1/p' | grep '^21\.' | head -n 1
+      sdk list java | sed -nE 's/.*\| ([0-9][^ ]*-jbr) *$/\1/p' | grep '^25\.' | head -n 1
     executable: '/bin/bash'
   environment:
     HOME: '/home/{{ desktop_user }}'
@@ -13,12 +13,12 @@
   changed_when: false
   check_mode: false
 
-- name: 'Require an available JetBrains Java 21 runtime'
+- name: 'Require an available JetBrains Java 25 runtime'
   ansible.builtin.assert:
     that: 'sdkman_java_candidates.stdout | trim | length > 0'
-    fail_msg: 'No JetBrains Java 21 runtime is available in SDKMAN.'
+    fail_msg: 'No JetBrains Java 25 runtime is available in SDKMAN.'
 
-- name: 'Select the JetBrains Java 21 runtime'
+- name: 'Select the JetBrains Java 25 runtime'
   ansible.builtin.set_fact:
     sdkman_java_version: '{{ sdkman_java_candidates.stdout | trim }}'
 

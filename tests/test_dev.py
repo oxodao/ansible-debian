@@ -88,6 +88,7 @@ class DevTests(unittest.TestCase):
         self.assertEqual(resolve['become_user'], '{{ desktop_user }}')
         self.assertIn('sdk list java', resolve['ansible.builtin.shell']['cmd'])
         self.assertIn('-jbr', resolve['ansible.builtin.shell']['cmd'])
+        self.assertIn("grep '^25\\.'", resolve['ansible.builtin.shell']['cmd'])
         self.assertFalse(resolve['changed_when'])
         install = next(task for task in tasks if task['name'].startswith('Install the JetBrains Java runtime'))
         self.assertIn('sdk install java "{{ sdkman_java_version }}"', install['ansible.builtin.shell']['cmd'])
@@ -102,6 +103,12 @@ class DevTests(unittest.TestCase):
         self.assertEqual(self.defaults['jadx_directory'], '/opt/jadx')
         self.assertEqual(self.defaults['jadx_current_directory'], '{{ jadx_directory }}/current')
         self.assertEqual(self.defaults['jadx_wayland_options'], '-Dawt.toolkit.name=WLToolkit')
+        self.assertEqual(self.defaults['jadx_xtoolkit_options'], '-Dawt.toolkit.name=XToolkit')
+        self.assertFalse(self.defaults['jadx_force_xtoolkit'])
+        self.assertEqual(
+            self.defaults['jadx_toolkit_options'],
+            '{{ jadx_xtoolkit_options if jadx_force_xtoolkit else jadx_wayland_options }}',
+        )
         tasks = yaml.safe_load((ROLE / 'tasks/jadx.yml').read_text())
         release = next(task for task in tasks if task['name'].startswith('Resolve the latest jadx'))
         self.assertIn('skylot/jadx/releases/latest', release['ansible.builtin.uri']['url'])
@@ -140,7 +147,7 @@ class DevTests(unittest.TestCase):
         script_content = script['ansible.builtin.copy']['content']
         self.assertEqual(self.defaults['jadx_launcher'], '/usr/bin/jadx')
         self.assertIn("JAVA_HOME='{{ sdkman_java_home }}'", script_content)
-        self.assertIn("JADX_GUI_OPTS='{{ jadx_wayland_options }}'", script_content)
+        self.assertIn("JADX_GUI_OPTS='{{ jadx_toolkit_options }}'", script_content)
         self.assertIn('_JAVA_AWT_WM_NONREPARENTING=1', script_content)
         self.assertIn("exec '{{ jadx_current_directory }}/bin/jadx-gui' \"$@\"", script_content)
         self.assertFalse(any('.sdkman/candidates/java/21' in str(task) for task in tasks))
@@ -273,6 +280,15 @@ class DevTests(unittest.TestCase):
         self.assertEqual(remove_old['ansible.builtin.file']['state'], 'absent')
         launcher = next(task for task in tasks if task['name'].startswith('Create the JetBrains desktop'))
         self.assertIn('Exec=/opt/{{ item.item.name }}/bin/{{ item.item.script }} %f', launcher['ansible.builtin.copy']['content'])
+
+    def test_jetbrains_can_force_the_x11_toolkit(self):
+        self.assertFalse(self.defaults['jetbrains_force_xtoolkit'])
+        tasks = yaml.safe_load((ROLE / 'tasks/jetbrains.yml').read_text())
+        replace = next(task for task in tasks if task['name'].startswith('Force the X11 toolkit'))
+        self.assertEqual(replace['when'], 'jetbrains_force_xtoolkit')
+        self.assertEqual(replace['ansible.builtin.replace']['regexp'], '^-Dawt\\.toolkit\\.name=auto$')
+        self.assertEqual(replace['ansible.builtin.replace']['replace'], '-Dawt.toolkit.name=XToolkit')
+        self.assertIn('{{ item.item.name }}64.vmoptions', replace['ansible.builtin.replace']['path'])
 
     def test_jetbrains_reuses_already_installed_versions(self):
         tasks = yaml.safe_load((ROLE / 'tasks/jetbrains.yml').read_text())

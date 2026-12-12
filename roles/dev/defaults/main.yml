@@ -4,7 +4,8 @@ sdkman_temporary_home: '/tmp/autodebian-sdkman-home-{{ desktop_user }}'
 nvm_directory: '/home/{{ desktop_user }}/.nvm'
 
 # JetBrains Runtime : son toolkit AWT supporte Wayland nativement (WLToolkit).
-# La version 21 est resolue via SDKMAN au moment de l'installation.
+# JBR 25 implemente les methodes AWT utilisees par jadx ; le JBR 21 ne le fait pas.
+# La version est resolue via SDKMAN au moment de l'installation.
 sdkman_java_home: '{{ sdkman_directory }}/candidates/java/current'
 
 jadx_directory: '/opt/jadx'
@@ -14,7 +15,12 @@ jadx_icon_directory: '/usr/share/icons/hicolor/256x256/apps'
 jadx_desktop_file: '/usr/share/applications/jadx-gui.desktop'
 jadx_launcher: '/usr/bin/jadx'
 # Le JetBrains Runtime supporte Swing/AWT natif sur Wayland via WLToolkit.
+# WLToolkit rend le texte sans anti-aliasing ; XToolkit donne un rendu correct.
+# Mettre jadx_force_xtoolkit a false sur une machine mono-ecran qui veut Wayland.
 jadx_wayland_options: '-Dawt.toolkit.name=WLToolkit'
+jadx_xtoolkit_options: '-Dawt.toolkit.name=XToolkit'
+jadx_force_xtoolkit: false
+jadx_toolkit_options: '{{ jadx_xtoolkit_options if jadx_force_xtoolkit else jadx_wayland_options }}'
 
 jadx_plugins_directory: '/home/{{ desktop_user }}/.config/jadx/plugins'
 jadx_mcp_directory: '{{ jadx_directory }}/mcp'
@@ -32,6 +38,10 @@ vscode_architectures:
 
 jetbrains_directory: '/opt/jetbrains'
 jetbrains_download_directory: '/tmp/autodebian-jetbrains'
+# WLToolkit gere mal le multi-ecran sous Sway (fenetre trop grande et clics
+# decales). Forcer X11 tant que le probleme n'est pas corrige dans JBR.
+# Mettre a false sur une machine mono-ecran qui veut garder le Wayland natif.
+jetbrains_force_xtoolkit: false
 
 # IntelliJ IDEA Ultimate utilise le code IIU. Remplacer par IIC pour la Community.
 jetbrains_products:
